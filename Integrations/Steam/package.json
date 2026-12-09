@@ -1,7 +1,7 @@
 {
   "name": "ai.jatater.steam",
   "displayName": "Jatater AI Steam adapter",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "unity": "6000.0",
   "description": "Optional Steam integration for the Jatater AI Unity SDK.",
   "dependencies": {

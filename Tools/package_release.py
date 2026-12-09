@@ -8,7 +8,7 @@ import uuid
 
 ROOT = Path(__file__).resolve().parents[1]
 SDK = ROOT / "Assets/JataterAI"
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 
 def add(archive, name, data):

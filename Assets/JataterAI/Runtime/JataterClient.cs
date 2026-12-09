@@ -38,6 +38,8 @@ namespace JataterAI
             this.steam = steam;
         }
 
+        public Task WarmUpAsync(CancellationToken cancellation = default) => Authenticate(cancellation);
+
         public async Task<string> ChatAsync(Message[] messages, CancellationToken cancellation)
         {
             byte[] bytes = await Authorized("/v1/chat/completions", Json(new ChatRequest {
@@ -170,7 +172,12 @@ namespace JataterAI
                 activeEndpoint = null;
             }
             string code = req.responseCode > 0 ? "HTTP " + req.responseCode : "Connection failed";
-            throw new HttpFailure(req.responseCode, code + " at " + path + ". " + (req.responseCode == 402 ? "Check workspace credit or scoped key budget." : req.error));
+            string detail = req.responseCode > 0 ? req.downloadHandler.text?.Trim() : null;
+            if (detail?.Length > 2048) detail = detail.Substring(0, 2048) + "…";
+            string message = code + " at " + path + ". " + req.error;
+            if (!string.IsNullOrEmpty(detail)) message += "\n" + detail;
+            if (req.responseCode == 402) message += " Check workspace credit or scoped key budget.";
+            throw new HttpFailure(req.responseCode, message);
         }
 
         static async Task Wait(UnityWebRequest request, CancellationToken cancellation)

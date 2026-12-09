@@ -23,6 +23,8 @@ namespace JataterAI.Sample
         string mic, testKey = "", input = "", feedback = "", feedbackId, feedbackSnapshot;
         string transcript = "", status = "";
         bool connected, busy, showFeedback;
+        string selectedMic;
+        const float MinimumMicPeak = 0.0032f; // About -50 dBFS.
         int current;
         Vector2 scroll;
 
@@ -88,7 +90,19 @@ namespace JataterAI.Sample
                 scroll = GUILayout.BeginScrollView(scroll, GUI.skin.box, GUILayout.ExpandHeight(true));
                 GUILayout.Label(transcript, new GUIStyle(GUI.skin.label) { wordWrap = true, richText = false });
                 GUILayout.EndScrollView();
-                GUI.enabled = !busy;
+                if (!settings.externalMicrophone)
+                {
+                    GUI.enabled = !busy && !recording;
+                    var devices = Microphone.devices;
+                    int index = Array.IndexOf(devices, selectedMic);
+                    if (devices.Length > 0)
+                    {
+                        if (index < 0) { index = 0; selectedMic = devices[index]; }
+                        if (GUILayout.Button("Microphone: " + selectedMic + (devices.Length > 1 ? "   (next input)" : "")))
+                            selectedMic = devices[(index + 1) % devices.Length];
+                    }
+                }
+                GUI.enabled = !busy && !recording;
                 input = GUILayout.TextField(input ?? "", 2000);
                 GUILayout.BeginHorizontal();
                 if (GUILayout.Button("Send text", GUILayout.Height(32)) && !string.IsNullOrWhiteSpace(input))
@@ -130,7 +144,7 @@ namespace JataterAI.Sample
             conversation = new Conversation(settings, caller.personality, caller.greeting);
             transcript = caller.name + ": " + caller.greeting;
             connected = true; status = "";
-            Run(() => Play(caller.greeting));
+            Run(() => Task.WhenAll(client.WarmUpAsync(life.Token), Play(caller.greeting)));
         }
 
         async void Run(Func<Task> action)
@@ -150,8 +164,11 @@ namespace JataterAI.Sample
                 var op = Application.RequestUserAuthorization(UserAuthorization.Microphone);
                 while (!op.isDone) { life.Token.ThrowIfCancellationRequested(); await Task.Yield(); }
             }
-            if (Microphone.devices.Length == 0) throw new Exception("No microphone found. You can type a turn.");
-            mic = Microphone.devices[0];
+            var devices = Microphone.devices;
+            if (devices.Length == 0) throw new Exception("No microphone found. You can type a turn.");
+            if (selectedMic != null && Array.IndexOf(devices, selectedMic) < 0)
+                throw new Exception("The selected microphone disconnected. Choose an available input.");
+            mic = selectedMic ?? devices[0];
             recording = Microphone.Start(mic, false, 20, 16000);
             if (!recording) throw new Exception("Could not start the microphone.");
             status = "Listening… click Send recording when finished.";
@@ -166,6 +183,11 @@ namespace JataterAI.Sample
             int rate = clip.frequency, channels = clip.channels;
             bool read = clip.GetData(samples, 0); EndRecording();
             if (!read) { status = "Could not read microphone audio."; return; }
+            if (!Array.Exists(samples, value => Mathf.Abs(value) >= MinimumMicPeak))
+            {
+                status = "Input level too low on " + mic + ". Choose another microphone or raise its input level, then record again.";
+                return;
+            }
             SubmitMicrophoneTurn(samples, rate, channels);
         }
 

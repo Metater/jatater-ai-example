@@ -1,0 +1,26 @@
+name: Release Unity SDK
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Package the tagged SDK and example
+        run: |
+          python3 Tools/package_release.py
+          name="JataterAI-${GITHUB_REF_NAME#v}"
+          test -s "Builds/$name.unitypackage"
+          git archive --format=zip --output="Builds/$name-source.zip" HEAD
+      - name: Publish release downloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" Builds/*.unitypackage Builds/*-source.zip --verify-tag --generate-notes

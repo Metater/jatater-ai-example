@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading;
@@ -15,7 +16,7 @@ namespace JataterAI.Editor
     public sealed class JataterSetup : EditorWindow
     {
         const string Repo = "https://github.com/Metater/jatater-ai-example.git?path=/Integrations/";
-        const string Tag = "#v0.1.0";
+        const string Tag = "#v0.1.1";
         const string Root = "Assets/JataterAI/Sample";
         const string SettingsPath = Root + "/Resources/JataterSampleConnection.asset";
         const string Ort = "com.github.asus4.onnxruntime";
@@ -111,14 +112,16 @@ namespace JataterAI.Editor
                 packages.Add("file:JataterDependencies/" + archive);
             }
             string adapter = "ai.jatater." + name.ToLowerInvariant();
-            if (!installed.Contains(adapter))
+            // Reinstall an older bundled adapter when upgrading an imported SDK.
+            var current = Array.Find(list.Result.ToArray(), p => p.name == adapter);
+            if (current == null || (current.version == "0.1.0" && current.source == UnityEditor.PackageManager.PackageSource.LocalTarball))
             {
                 string local = "Integrations/" + name;
                 string bundled = "Assets/JataterAI/Editor/" + name + ".tgz.bytes";
                 if (Directory.Exists(local)) packages.Add("file:../" + local);
                 else if (File.Exists(bundled))
                 {
-                    string file = adapter + "-0.1.0.tgz";
+                    string file = adapter + "-0.1.1.tgz";
                     Directory.CreateDirectory("Packages/JataterDependencies");
                     File.Copy(bundled, "Packages/JataterDependencies/" + file, true);
                     packages.Add("file:JataterDependencies/" + file);
@@ -134,7 +137,7 @@ namespace JataterAI.Editor
         async Task Download(string url, string destination, string digest, CancellationToken token)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(destination));
-            string temp = destination + "." + Guid.NewGuid().ToString("N") + ".part";
+            string temp = destination + "." + Guid.NewGuid().ToString("N") + ".part~";
             try
             {
                 if (File.Exists(destination))
@@ -148,6 +151,7 @@ namespace JataterAI.Editor
                 using (var source = await response.Content.ReadAsStreamAsync())
                 using (var output = File.Create(temp)) await source.CopyToAsync(output, 81920, token);
                 if (!await Task.Run(() => Matches(temp, digest), token)) throw new IOException("Checksum mismatch for " + Path.GetFileName(destination));
+                token.ThrowIfCancellationRequested();
                 File.Move(temp, destination);
             }
             finally { if (File.Exists(temp)) File.Delete(temp); }

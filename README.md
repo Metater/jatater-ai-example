@@ -10,10 +10,10 @@ Make a single-player phone call to Dorothy Mayfield, Brayden “Tugboat” Mills
 4. When using the example repository, the integrations are already declared. When importing the standalone package, install the adapters you want in **Setup**. For local audio, download the two English model sets there. Their hashes are checked against the game’s files. The example targets Windows x64 for local Pocket TTS. Choose **Text** playback to get started without models, or choose **Inworld** and configure your own Inworld credential and service in the dashboard.
 5. Click **Open phone call scene**, press Play, enter the scoped testing key and select a caller. You can also supply `JATATER_SCOPED_KEY` to the Editor process or a development build. The key stays in memory. The feedback button sends a report to your workspace.
 
-Use Steam authentication for shipped clients. A shared key in a distributed client can be extracted. Keep all provider and Steam publisher keys in the dashboard vault.
+For the release settings, see [Going to production](Assets/JataterAI/Integration.md#going-to-production). Use Steam authentication for shipped clients. A shared key in a distributed client can be extracted. Keep all provider and Steam publisher keys in the dashboard vault.
 
 [Download the Unity package](https://github.com/Metater/jatater-ai-example/releases) · [Integration guide](Assets/JataterAI/Integration.md) · [Credits](Assets/JataterAI/Notices/Credits.md)
 
 ## Repository layout and releases
 
-`Assets/JataterAI` is the drop-in library, including the phone scene. `Integrations` holds optional UPM adapters. To prepare a release, run `python Tools/package_release.py` from this folder after opening the project once in Unity so asset metadata exists. The script embeds the optional adapter sources and writes `Builds/JataterAI-0.1.0.unitypackage`. Use `unity assets inspect Builds/JataterAI-0.1.0.unitypackage` to inspect its asset list. Model weights are downloaded separately.
+`Assets/JataterAI` is the drop-in library, including the phone scene. `Integrations` holds optional UPM adapters. To prepare a release, run `python Tools/package_release.py` from this folder after opening the project once in Unity so asset metadata exists. The script embeds the optional adapter sources and writes `Builds/JataterAI-0.1.1.unitypackage`. Use `unity assets inspect Builds/JataterAI-0.1.1.unitypackage` to inspect its asset list. Model weights are downloaded separately.

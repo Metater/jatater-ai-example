@@ -15,6 +15,7 @@ namespace JataterAI.PocketIntegration
         AudioClip clip;
         readonly Queue<float> pcm = new Queue<float>();
         readonly object audioLock = new object();
+        bool playingReply;
         int queued { get { lock (audioLock) return pcm.Count; } }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -58,15 +59,23 @@ namespace JataterAI.PocketIntegration
                     if (time.Elapsed.TotalSeconds > 120) throw new TimeoutException("Local voice synthesis timed out.");
                     bool done = engine.Status == ModelStatus.Ready && engine.CanUnload && !engine.HasBufferedAudio;
                     int count = queued;
-                    if (!played && (count >= 1920 || (done && count > 0))) { output.Play(); played = true; }
+                    if (!played && (count >= 1920 || (done && count > 0))) {
+                        lock (audioLock) playingReply = true;
+                        output.Play();
+                        played = true;
+                    }
                     if (done && count == 0) break;
                     await Task.Yield();
                 }
                 if (!played) throw new Exception("Pocket TTS did not return audio.");
                 AudioSettings.GetDSPBufferSize(out int bufferLength, out int buffers);
-                await Task.Delay(Math.Max(40, 1000 * bufferLength * buffers / Math.Max(1, AudioSettings.outputSampleRate)), cancellation);
+                await Task.Delay(Math.Max(500, 1000 * bufferLength * buffers / Math.Max(1, AudioSettings.outputSampleRate)), cancellation);
             }
-            finally { if (output) output.Stop(); }
+            finally
+            {
+                lock (audioLock) playingReply = false;
+                if (output) output.Stop();
+            }
         }
         void Frame(PocketTtsFrame frame)
         {
@@ -76,7 +85,7 @@ namespace JataterAI.PocketIntegration
         {
             lock (audioLock)
             {
-                int count = Math.Min(samples.Length, pcm.Count);
+                int count = playingReply ? Math.Min(samples.Length, pcm.Count) : 0;
                 for (int i = 0; i < count; i++) samples[i] = pcm.Dequeue();
                 Array.Clear(samples, count, samples.Length - count);
             }
